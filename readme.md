@@ -1,44 +1,78 @@
-# 🌐 AWS Static Website + EC2 Backend
-Este projeto demonstra uma arquitetura simples e segura na AWS, onde um site estático hospedado no S3 é entregue via CloudFront, e a interface (JS) se comunica com uma API Backend rodando em EC2 dentro de uma VPC.
+# Lab de IaC — site estático e backend na AWS com Terraform
 
+Infraestrutura na AWS descrita em código com Terraform, organizada em módulos reutilizáveis: site estático no S3 entregue via CloudFront e backend em EC2 dentro de uma VPC, com estado remoto versionado no S3.
 
+## Por que este projeto
 
-## 🚀 Arquitetura
+Clique em console não escala e não se audita. Este laboratório pratica o fluxo real de Infraestrutura como Código: módulos separados por responsabilidade, variáveis e outputs entre eles, estado remoto com versionamento e proteção contra destruição acidental.
 
-**Fluxo do Usuário:**
+## Arquitetura
 
-1. O usuário acessa o CloudFront.
-2. O CloudFront entrega o site estático a partir do S3.
-3. O navegador carrega a interface (HTML/CSS/JS).
-4. O JavaScript no navegador faz chamadas de API para o EC2 Backend.
-5. O tráfego passa pela Internet Gateway → VPC → Subnet Pública → Security Group.
-6. O EC2 Backend processa e responde.
-7. A resposta retorna para o usuário.
+```mermaid
+flowchart LR
+    U[Usuário] --> CF[CloudFront<br/>CDN]
+    CF --> S3[(S3<br/>site estático)]
+    U -->|chamadas de API| IGW[Internet Gateway]
+    IGW --> VPC[VPC / Subnet pública]
+    VPC --> SG[Security Group]
+    SG --> EC2[EC2<br/>backend]
+    TF[Terraform] -.->|módulos s3, cloudfront, ec2| CF
+    TF -.-> S3
+    TF -.-> EC2
+    TF -.->|estado remoto| ST[(S3 state<br/>versionado)]
+```
 
-## 🛠️ Tecnologias Utilizadas
+## Estrutura
 
-- Amazon S3 → Hospedagem de site estático
-- Amazon CloudFront → CDN e distribuição de conteúdo
-- Amazon VPC → Rede privada
-- Subnet Pública → Conexão com a Internet
-- Internet Gateway (IGW) → Entrada/saída da VPC
-- Security Group (SG) → Controle de tráfego
-- Amazon EC2 → Backend da aplicação (API)
-- IAM → Controle de permissões
-- Terraform → Infraestrutura como Código (IaC)
+```
+.
+├── main.tf          # compõe os módulos
+├── provider.tf      # provider AWS 5.36.0 + backend S3
+├── variables.tf
+├── outputs.tf       # URL do site, domínio do CloudFront, IP público
+└── modules/
+    ├── s3/          # bucket do site estático
+    ├── cloudfront/  # distribuição CDN
+    └── ec2/         # instância do backend
+```
 
-## ▶️ Como Usar
+## Stack
 
-1. Clone este repositório:
+- **Terraform** com provider AWS fixado em `5.36.0`
+- **Amazon S3** — site estático e estado remoto com versionamento
+- **Amazon CloudFront** — entrega via CDN
+- **Amazon EC2 + VPC** — backend em subnet pública com Security Group
+- **Workspaces** do Terraform para separar ambientes
+
+## Como rodar
+
+Pré-requisitos: Terraform e credenciais AWS configuradas (`aws configure`).
+
 ```bash
 git clone https://github.com/francisco-wellington/lab1-iac.git
 cd lab1-iac
-```
-2. Configure as credenciais AWS (com ***aws configure*** ou variáveis de ambiente).
-3. Inicialize e aplique o Terraform:
-```bash
 terraform init
+terraform plan
 terraform apply
 ```
-4. Acesse a URL do CloudFront no output do Terraform.
 
+Os outputs mostram a URL do site, o domínio do CloudFront e o IP público da instância.
+
+> Atenção: `apply` cria recursos reais na sua conta AWS e pode gerar custo. Use `terraform destroy` ao terminar o laboratório.
+
+## O que aprendi
+
+- Modularização: cada módulo expõe variáveis e outputs, sem acoplamento direto
+- Estado remoto no S3 com versionamento e `prevent_destroy` no bucket do estado
+- Workspaces para reutilizar o mesmo código em ambientes diferentes
+- Fluxo plan → apply → destroy como rotina de laboratório seguro
+
+## Próximos passos
+
+- Lock de estado com DynamoDB
+- HTTPS com certificado ACM no CloudFront
+- Pipeline de CI para `terraform plan` em pull request
+
+---
+
+Projeto de laboratório de [Francisco Wellington](https://github.com/francisco-wellington) — infraestrutura que desenvolve.
